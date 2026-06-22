@@ -1,0 +1,474 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { t, getLocalePath, type Locale } from '../../i18n/index';
+import mexicoStations from '../../../data/mexico_stations.json';
+import usaData from '../../../data/usa.json';
+import canadaData from '../../../data/canada.json';
+
+interface Props { lang: Locale; }
+const { lang } = Astro.props;
+
+const mxStationsJson = JSON.stringify(mexicoStations.stations);
+const usStatesJson   = JSON.stringify(usaData.states);
+const caProvJson     = JSON.stringify(canadaData.provinces);
+
+const ui = {
+  country:    t(lang, 'dashboard_country'),
+  state:      t(lang, 'dashboard_state'),
+  city:       t(lang, 'dashboard_city'),
+  detect:     t(lang, 'dashboard_detect'),
+  regular:    t(lang, 'dashboard_regular'),
+  premium:    t(lang, 'dashboard_premium'),
+  diesel:     t(lang, 'dashboard_diesel'),
+  myLocation: t(lang, 'dashboard_my_location'),
+  cheapest:   t(lang, 'dashboard_cheapest'),
+  expensive:  t(lang, 'dashboard_expensive'),
+  noteMx:     t(lang, 'dashboard_note_mx'),
+  noteUs:     t(lang, 'dashboard_note_us'),
+  noteCa:     t(lang, 'dashboard_note_ca'),
+  mx:         t(lang, 'country_mexico'),
+  us:         t(lang, 'country_usa'),
+  ca:         t(lang, 'country_canada'),
+};
+---
+
+<Layout
+  lang={lang}
+  title={`${t(lang, 'dashboard_title')} — ${t(lang, 'site_name')}`}
+  description={t(lang, 'dashboard_meta')}
+  activePage="dashboard"
+  leafletMap={true}
+>
+  <div class="filter-bar">
+    <select id="country-select" class="filter-select country-select">
+      <option value="mx">🇲🇽 {t(lang, 'country_mexico')}</option>
+      <option value="us">🇺🇸 {t(lang, 'country_usa')}</option>
+      <option value="ca">🇨🇦 {t(lang, 'country_canada')}</option>
+    </select>
+    <div id="mx-filters" class="mx-filters">
+      <select id="state-select" class="filter-select">
+        <option value="">— {t(lang, 'dashboard_state')} —</option>
+      </select>
+      <select id="city-select" class="filter-select">
+        <option value="">— {t(lang, 'dashboard_city')} —</option>
+      </select>
+    </div>
+    <button id="detect-btn" class="detect-btn">📍 {t(lang, 'dashboard_detect')}</button>
+  </div>
+
+  <div class="legend">
+    <span class="legend-item"><span class="dot dot-green"></span>{t(lang, 'dashboard_regular')}</span>
+    <span class="legend-item"><span class="dot dot-red"></span>{t(lang, 'dashboard_premium')}</span>
+    <span class="legend-item"><span class="dot dot-orange"></span>{t(lang, 'dashboard_diesel')}</span>
+    <span class="legend-item"><span class="dot dot-blue"></span>{t(lang, 'dashboard_my_location')}</span>
+  </div>
+
+  <div id="map"></div>
+
+  <p id="data-note" class="data-note"></p>
+
+  <div id="rankings"></div>
+</Layout>
+
+<style is:global>
+  .rankings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .rank-card {
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .rank-head { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: #333; }
+  .rank-row {
+    display: flex; align-items: flex-start; gap: 6px;
+    padding: 5px 0; border-bottom: 1px solid #f0f0f0;
+  }
+  .rank-row:last-child { border-bottom: none; }
+  .rank-n { font-size: 10px; color: #aaa; min-width: 12px; margin-top: 2px; }
+  .rank-info { flex: 1; min-width: 0; }
+  .rank-name { font-size: 11px; color: #1a1a1a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-sub { font-size: 10px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-price { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .rank-unit { font-size: 10px; font-weight: 400; color: #aaa; }
+  @media (max-width: 400px) { .rankings-grid { grid-template-columns: 1fr; } }
+</style>
+
+<script is:inline src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script is:inline define:vars={{ mxStationsJson, usStatesJson, caProvJson, ui }}>
+(function () {
+  const MX = JSON.parse(mxStationsJson);
+  const US = JSON.parse(usStatesJson);
+  const CA = JSON.parse(caProvJson);
+
+  const US_CENTROIDS = {
+    'Alabama':              [32.806671, -86.791130],
+    'Alaska':               [61.370716,-152.404419],
+    'Arizona':              [33.729759,-111.431221],
+    'Arkansas':             [34.969704, -92.373123],
+    'California':           [36.116203,-119.681564],
+    'Colorado':             [39.059811,-105.311104],
+    'Connecticut':          [41.597782, -72.755371],
+    'Delaware':             [39.318523, -75.507141],
+    'Florida':              [27.766279, -81.686783],
+    'Georgia':              [33.040619, -83.643074],
+    'Hawaii':               [21.094318,-157.498337],
+    'Idaho':                [44.240459,-114.478828],
+    'Illinois':             [40.349457, -88.986137],
+    'Indiana':              [39.849426, -86.258278],
+    'Iowa':                 [42.011539, -93.210526],
+    'Kansas':               [38.526600, -96.726486],
+    'Kentucky':             [37.668140, -84.670067],
+    'Louisiana':            [31.169960, -91.867805],
+    'Maine':                [44.693947, -69.381927],
+    'Maryland':             [39.063946, -76.802101],
+    'Massachusetts':        [42.230171, -71.530106],
+    'Michigan':             [43.326618, -84.536095],
+    'Minnesota':            [45.694454, -93.900192],
+    'Mississippi':          [32.741646, -89.678696],
+    'Missouri':             [38.456085, -92.288368],
+    'Montana':              [46.921925,-110.454353],
+    'Nebraska':             [41.125370, -98.268082],
+    'Nevada':               [38.313515,-117.055374],
+    'New Hampshire':        [43.452492, -71.563896],
+    'New Jersey':           [40.298904, -74.521011],
+    'New Mexico':           [34.840515,-106.248482],
+    'New York':             [42.165726, -74.948051],
+    'North Carolina':       [35.630066, -79.806419],
+    'North Dakota':         [47.528912, -99.784012],
+    'Ohio':                 [40.388783, -82.764915],
+    'Oklahoma':             [35.565342, -96.928917],
+    'Oregon':               [44.572021,-122.070938],
+    'Pennsylvania':         [40.590752, -77.209755],
+    'Rhode Island':         [41.680893, -71.511780],
+    'South Carolina':       [33.856892, -80.945007],
+    'South Dakota':         [44.299782, -99.438828],
+    'Tennessee':            [35.747845, -86.692345],
+    'Texas':                [31.054487, -97.563461],
+    'Utah':                 [40.150032,-111.862434],
+    'Vermont':              [44.045876, -72.710686],
+    'Virginia':             [37.769337, -78.169968],
+    'Washington':           [47.400902,-121.490494],
+    'West Virginia':        [38.491226, -80.954453],
+    'Wisconsin':            [44.268543, -89.616508],
+    'Wyoming':              [42.755966,-107.302490],
+    'District of Columbia': [38.897438, -77.026817],
+  };
+
+  const CA_CENTROIDS = {
+    'Alberta':                    [55.0000,-115.0000],
+    'British Columbia':           [53.7267,-127.6476],
+    'Manitoba':                   [53.7609, -98.8139],
+    'New Brunswick':              [46.4984, -66.1597],
+    'Newfoundland and Labrador':  [53.1355, -57.6604],
+    'Northwest Territories':      [64.2660,-119.1831],
+    'Nova Scotia':                [44.6820, -63.7443],
+    'Nunavut':                    [70.2998, -83.1076],
+    'Ontario':                    [51.2538, -85.2322],
+    'Prince Edward Island':       [46.5107, -63.4168],
+    'Quebec':                     [52.9399, -73.5491],
+    'Saskatchewan':               [52.9399,-106.4509],
+    'Yukon':                      [64.2823,-135.0000],
+  };
+
+  let map, markersLayer = null, locationMarker = null;
+
+  function init() {
+    map = L.map('map', { zoomControl: true }).setView([23.6345, -102.5528], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+      maxZoom: 18,
+    }).addTo(map);
+
+    // Populate state dropdown
+    const states = [...new Set(MX.map(s => s.state))].sort();
+    const stateEl = document.getElementById('state-select');
+    states.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s; o.textContent = s;
+      stateEl.appendChild(o);
+    });
+
+    renderMexico('', '');
+  }
+
+  function clearMarkers() {
+    if (markersLayer) { map.removeLayer(markersLayer); markersLayer = null; }
+  }
+
+  function priceColor(price, min, max) {
+    const ratio = Math.max(0, Math.min(1, (price - min) / (max - min)));
+    const r = Math.round(34 + ratio * (239 - 34));
+    const g = Math.round(197 - ratio * (197 - 68));
+    const b = Math.round(94 - ratio * (94 - 68));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function renderMexico(stateFilter, cityFilter) {
+    clearMarkers();
+    markersLayer = L.layerGroup();
+
+    let data = MX;
+    if (stateFilter) data = data.filter(s => s.state === stateFilter);
+    if (cityFilter)  data = data.filter(s => s.city === cityFilter);
+
+    const prices = data.map(s => s.magna).filter(Boolean);
+    const minP = Math.min(...prices), maxP = Math.max(...prices);
+
+    data.forEach(st => {
+      if (!st.lat || !st.lng) return;
+      const color = priceColor(st.magna, minP, maxP);
+      const m = L.circleMarker([st.lat, st.lng], {
+        radius: 7, fillColor: color, color: 'white',
+        weight: 1.5, opacity: 1, fillOpacity: 0.9,
+      });
+      m.bindPopup(
+        `<strong>${st.name}</strong><br>` +
+        `<small>${st.city}, ${st.state} · ${st.brand}</small><br>` +
+        `🟢 ${ui.regular}: <strong>$${st.magna}</strong><br>` +
+        `🔴 ${ui.premium}: $${st.premium}<br>` +
+        `🟠 ${ui.diesel}: $${st.diesel}`
+      );
+      m.addTo(markersLayer);
+    });
+
+    markersLayer.addTo(map);
+    document.getElementById('data-note').textContent = `${data.length} ${ui.noteMx}`;
+    renderRankings('mx', data);
+  }
+
+  function renderUSA() {
+    clearMarkers();
+    markersLayer = L.layerGroup();
+
+    const prices = US.map(s => s.regular);
+    const minP = Math.min(...prices), maxP = Math.max(...prices);
+
+    US.forEach(st => {
+      const c = US_CENTROIDS[st.name];
+      if (!c) return;
+      const color = priceColor(st.regular, minP, maxP);
+      const m = L.circleMarker(c, {
+        radius: 9, fillColor: color, color: 'white',
+        weight: 1.5, opacity: 1, fillOpacity: 0.85,
+      });
+      m.bindPopup(
+        `<strong>${st.name}</strong><br>` +
+        `${ui.regular}: <strong>$${st.regular.toFixed(2)}/gal</strong><br>` +
+        `<small>${ui.noteUs}</small>`
+      );
+      m.addTo(markersLayer);
+    });
+
+    markersLayer.addTo(map);
+    map.setView([39.5, -98.35], 4);
+    document.getElementById('data-note').textContent = `${US.length} ${ui.noteUs}`;
+    renderRankings('us', US);
+  }
+
+  function renderCanada() {
+    clearMarkers();
+    markersLayer = L.layerGroup();
+
+    const prices = CA.map(p => p.regular);
+    const minP = Math.min(...prices), maxP = Math.max(...prices);
+
+    CA.forEach(prov => {
+      const c = CA_CENTROIDS[prov.name];
+      if (!c) return;
+      const color = priceColor(prov.regular, minP, maxP);
+      const m = L.circleMarker(c, {
+        radius: 11, fillColor: color, color: 'white',
+        weight: 1.5, opacity: 1, fillOpacity: 0.85,
+      });
+      m.bindPopup(
+        `<strong>${prov.name}</strong><br>` +
+        `${ui.regular}: <strong>CAD $${prov.regular.toFixed(3)}/L</strong><br>` +
+        `<small>${ui.noteCa}</small>`
+      );
+      m.addTo(markersLayer);
+    });
+
+    markersLayer.addTo(map);
+    map.setView([56.0, -96.0], 3);
+    document.getElementById('data-note').textContent = `${CA.length} ${ui.noteCa}`;
+    renderRankings('ca', CA);
+  }
+
+  function renderRankings(country, data) {
+    let sorted, priceKey, priceLabel, nameFn, subFn;
+
+    if (country === 'mx') {
+      sorted = [...data].sort((a, b) => a.magna - b.magna);
+      priceKey = 'magna'; priceLabel = 'MXN/L';
+      nameFn = d => d.name;
+      subFn  = d => `${d.city}, ${d.state}`;
+    } else if (country === 'us') {
+      sorted = [...data].sort((a, b) => a.regular - b.regular);
+      priceKey = 'regular'; priceLabel = 'USD/gal';
+      nameFn = d => d.name; subFn = () => '';
+    } else {
+      sorted = [...data].sort((a, b) => a.regular - b.regular);
+      priceKey = 'regular'; priceLabel = 'CAD/L';
+      nameFn = d => d.name; subFn = () => '';
+    }
+
+    const cheapest  = sorted.slice(0, 5);
+    const expensive = sorted.slice(-5).reverse();
+
+    function makeRows(list, expensive) {
+      return list.map((d, i) => {
+        const price = d[priceKey];
+        const color = expensive ? '#b91c1c' : '#15803d';
+        const sub = subFn(d);
+        return `<div class="rank-row">
+          <span class="rank-n">${i + 1}</span>
+          <div class="rank-info">
+            <div class="rank-name">${nameFn(d)}</div>
+            ${sub ? `<div class="rank-sub">${sub}</div>` : ''}
+          </div>
+          <span class="rank-price" style="color:${color}">$${price.toFixed(2)} <span class="rank-unit">${priceLabel}</span></span>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('rankings').innerHTML = `
+      <div class="rankings-grid">
+        <div class="rank-card">
+          <div class="rank-head">🏷️ ${ui.cheapest}</div>
+          ${makeRows(cheapest, false)}
+        </div>
+        <div class="rank-card">
+          <div class="rank-head">💸 ${ui.expensive}</div>
+          ${makeRows(expensive, true)}
+        </div>
+      </div>`;
+  }
+
+  // Country select
+  document.getElementById('country-select').addEventListener('change', e => {
+    const v = e.target.value;
+    document.getElementById('mx-filters').style.display = v === 'mx' ? 'contents' : 'none';
+    if (v === 'mx') { map.setView([23.6345, -102.5528], 5); renderMexico('', ''); }
+    else if (v === 'us') renderUSA();
+    else renderCanada();
+  });
+
+  // State filter
+  document.getElementById('state-select').addEventListener('change', e => {
+    const state = e.target.value;
+    const cityEl = document.getElementById('city-select');
+    const cities = [...new Set(MX.filter(s => !state || s.state === state).map(s => s.city))].sort();
+    cityEl.innerHTML = `<option value="">— ${ui.city} —</option>` +
+      cities.map(c => `<option value="${c}">${c}</option>`).join('');
+    renderMexico(state, '');
+  });
+
+  // City filter
+  document.getElementById('city-select').addEventListener('change', e => {
+    renderMexico(document.getElementById('state-select').value, e.target.value);
+  });
+
+  // Detect location
+  document.getElementById('detect-btn').addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      if (locationMarker) map.removeLayer(locationMarker);
+      locationMarker = L.circleMarker([lat, lng], {
+        radius: 9, fillColor: '#3b82f6', color: 'white', weight: 2, fillOpacity: 1,
+      }).bindPopup(`📍 ${ui.myLocation}`).addTo(map).openPopup();
+      map.setView([lat, lng], 12);
+    });
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+
+<style>
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+    align-items: center;
+  }
+
+  .mx-filters { display: contents; }
+
+  .filter-select {
+    font-size: 13px;
+    padding: 6px 8px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    background: white;
+    color: #1a1a1a;
+    min-width: 0;
+  }
+
+  .country-select { font-weight: 500; }
+
+  .detect-btn {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    background: #1a1a1a;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .detect-btn:hover { background: #333; }
+
+  .legend {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: #666;
+  }
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1.5px solid rgba(0,0,0,0.15);
+  }
+  .dot-green  { background: #22c55e; }
+  .dot-red    { background: #ef4444; }
+  .dot-orange { background: #f97316; }
+  .dot-blue   { background: #3b82f6; }
+
+  #map {
+    height: 340px;
+    border-radius: 12px;
+    border: 1px solid #e5e5e5;
+    margin-bottom: 8px;
+    z-index: 0;
+  }
+
+  .data-note {
+    font-size: 11px;
+    color: #aaa;
+    margin: 0 0 1rem;
+    text-align: right;
+  }
+
+  @media (max-width: 400px) {
+    .filter-bar { flex-direction: column; align-items: stretch; }
+  }
+</style>

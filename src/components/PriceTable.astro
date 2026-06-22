@@ -1,0 +1,108 @@
+---
+export interface PriceRow {
+  name: string;
+  price: number;
+  usd_equiv: number;
+}
+
+interface Props {
+  rows: PriceRow[];
+  nameLabel: string;
+  priceLabel: string;
+  priceUnit: string;
+  usdLabel: string;
+  nationalAvgLabel: string;
+  nationalAvg: number;
+  nationalAvgUsd: number;
+}
+
+const { rows, nameLabel, priceLabel, priceUnit, usdLabel, nationalAvgLabel, nationalAvg, nationalAvgUsd } = Astro.props;
+const sorted = [...rows].sort((a, b) => a.price - b.price);
+---
+
+<div class="avg-bar">
+  <span class="avg-label">{nationalAvgLabel}</span>
+  <span class="avg-price">{priceUnit === 'USD/gal' ? '$' : ''}{nationalAvg.toFixed(2)} <span class="avg-unit">{priceUnit}</span></span>
+  <span class="avg-usd">${nationalAvgUsd.toFixed(3)} USD/L</span>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th class="col-rank">#</th>
+        <th class="col-name">{nameLabel}</th>
+        <th class="col-price">{priceLabel} <span class="unit-hint">{priceUnit}</span></th>
+        <th class="col-usd">{usdLabel}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {sorted.map((row, i) => (
+        <tr class:list={[{ 'row-top3': i < 3 }]}>
+          <td class="col-rank td-rank">{i + 1}</td>
+          <td class="col-name">{row.name}</td>
+          <td class="col-price">{priceUnit === 'USD/gal' ? '$' : ''}{row.price.toFixed(2)}</td>
+          <td class="col-usd">${row.usd_equiv.toFixed(3)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .avg-bar {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+  .avg-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.04em; }
+  .avg-price { font-size: 20px; font-weight: 700; }
+  .avg-unit { font-size: 12px; color: #888; font-weight: 400; }
+  .avg-usd { font-size: 13px; color: #aaa; }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid #e5e5e5;
+    font-size: 11px;
+    font-weight: 500;
+    color: #888;
+    background: #fafafa;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid #f2f2f2;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  .col-rank, .td-rank { width: 32px; text-align: center; color: #ccc; font-size: 12px; }
+  .col-price, .col-usd { text-align: right; }
+  .unit-hint { font-weight: 400; color: #bbb; margin-left: 2px; }
+
+  .row-top3 td { color: #1a1a1a; }
+  .row-top3:first-child td { font-weight: 600; }
+
+  tr:hover td { background: #fafafa; }
+</style>

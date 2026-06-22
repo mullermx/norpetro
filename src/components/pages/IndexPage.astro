@@ -1,0 +1,172 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import CountryCard from '../CountryCard.astro';
+import { t, getLocalePath, type Locale } from '../../i18n/index';
+import mexicoData from '../../../data/mexico.json';
+import usaData from '../../../data/usa.json';
+import canadaData from '../../../data/canada.json';
+
+interface Props { lang: Locale; }
+const { lang } = Astro.props;
+
+const mxnPerUsd = 1 / mexicoData.usd_per_mxn;
+const cadPerUsd = 1 / canadaData.usd_per_cad;
+
+type CompareConfig = { unit: string; mx: number; us: number; ca: number };
+
+const compare: Record<typeof lang, CompareConfig> = {
+  en: {
+    unit: 'USD/L',
+    mx: mexicoData.avg_usd_per_liter,
+    us: usaData.avg_usd_per_liter,
+    ca: canadaData.avg_usd_per_liter,
+  },
+  es: {
+    unit: 'MXN/L',
+    mx: mexicoData.avg_magna_mxn,
+    us: usaData.avg_usd_per_liter * mxnPerUsd,
+    ca: canadaData.avg_usd_per_liter * mxnPerUsd,
+  },
+  fr: {
+    unit: 'CAD/L',
+    mx: mexicoData.avg_usd_per_liter * cadPerUsd,
+    us: usaData.avg_usd_per_liter * cadPerUsd,
+    ca: canadaData.avg_regular_cad_liter,
+  },
+};
+
+const cfg = compare[lang];
+
+const countries = [
+  {
+    flag: '🇲🇽',
+    countryName: t(lang, 'country_mexico'),
+    comparePrice: cfg.mx,
+    compareUnit: cfg.unit,
+    localPriceLabel: `MXN $${mexicoData.avg_magna_mxn.toFixed(2)}/L`,
+    source: 'CRE · datos.gob.mx',
+    changePct: mexicoData.change_pct_week,
+    href: getLocalePath(lang, 'mexico'),
+  },
+  {
+    flag: '🇺🇸',
+    countryName: t(lang, 'country_usa'),
+    comparePrice: cfg.us,
+    compareUnit: cfg.unit,
+    localPriceLabel: lang === 'en'
+      ? `$${usaData.avg_regular_usd_gal.toFixed(2)}/gal`
+      : `$${usaData.avg_usd_per_liter.toFixed(3)} USD/L`,
+    source: 'EIA · eia.gov',
+    changePct: usaData.change_pct_week,
+    href: getLocalePath(lang, 'usa'),
+  },
+  {
+    flag: '🇨🇦',
+    countryName: t(lang, 'country_canada'),
+    comparePrice: cfg.ca,
+    compareUnit: cfg.unit,
+    localPriceLabel: `CAD $${canadaData.avg_regular_cad_liter.toFixed(2)}/L`,
+    source: 'NRCan · nrcan.gc.ca',
+    changePct: canadaData.change_pct_week,
+    href: getLocalePath(lang, 'canada'),
+  },
+];
+
+const sorted = [...countries].sort((a, b) => a.comparePrice - b.comparePrice);
+const cheapestIdx = countries.findIndex(c => c === sorted[0]);
+const mostExpIdx = countries.findIndex(c => c === sorted[sorted.length - 1]);
+---
+
+<Layout
+  lang={lang}
+  title={`${t(lang, 'site_name')} — ${t(lang, 'site_tagline')}`}
+  description={t(lang, 'meta_description')}
+  activePage="home"
+>
+  <section class="hero">
+    <h1>{t(lang, 'hero_title')}</h1>
+    <p class="subtitle">{t(lang, 'hero_subtitle')}</p>
+    <p class="unit-note">{t(lang, 'compare_unit')}</p>
+  </section>
+
+  <div class="cards">
+    {countries.map((c, i) => (
+      <CountryCard
+        {...c}
+        vsLabel={t(lang, 'vs_last_week')}
+        badge={i === cheapestIdx ? 'cheapest' : i === mostExpIdx ? 'most_expensive' : undefined}
+        badgeLabel={i === cheapestIdx ? t(lang, 'cheapest') : t(lang, 'most_expensive')}
+      />
+    ))}
+  </div>
+
+  <div class="explainer">
+    <p>{t(lang, 'updated_weekly')}</p>
+  </div>
+
+  <h2 class="section-title">{t(lang, 'cheapest_this_week')}</h2>
+  <div class="mini-grid">
+    <div class="mini-card">
+      <p class="mini-flag">🇲🇽</p>
+      <p class="mini-region">{mexicoData.cheapest_state}</p>
+      <p class="mini-price">MXN ${mexicoData.cheapest_magna_mxn.toFixed(2)}<span class="mini-unit">/L</span></p>
+    </div>
+    <div class="mini-card">
+      <p class="mini-flag">🇺🇸</p>
+      <p class="mini-region">{usaData.cheapest_state}</p>
+      <p class="mini-price">${usaData.cheapest_regular_usd_gal.toFixed(2)}<span class="mini-unit">/gal</span></p>
+    </div>
+    <div class="mini-card">
+      <p class="mini-flag">🇨🇦</p>
+      <p class="mini-region">{canadaData.cheapest_province}</p>
+      <p class="mini-price">CAD ${canadaData.cheapest_regular_cad_liter.toFixed(2)}<span class="mini-unit">/L</span></p>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .hero { margin-bottom: 1.5rem; }
+  h1 { font-size: 22px; font-weight: 700; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
+  .subtitle { margin: 0 0 0.5rem; color: #555; font-size: 15px; }
+  .unit-note { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; margin: 0; }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+
+  .explainer {
+    border-left: 3px solid #e5e5e5;
+    padding-left: 12px;
+    margin-bottom: 2rem;
+  }
+  .explainer p { margin: 0; font-size: 13px; color: #777; line-height: 1.6; }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #aaa;
+    margin: 0 0 0.75rem;
+  }
+
+  .mini-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mini-card {
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .mini-flag { margin: 0 0 2px; font-size: 20px; line-height: 1; }
+  .mini-region { margin: 0 0 6px; font-size: 11px; color: #888; line-height: 1.3; }
+  .mini-price { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+  .mini-unit { font-size: 11px; font-weight: 400; color: #aaa; }
+
+  @media (max-width: 380px) {
+    .mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

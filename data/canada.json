@@ -1,0 +1,24 @@
+{
+  "updated": "2026-06-21",
+  "usd_per_cad": 0.7299,
+  "avg_regular_cad_liter": 1.678,
+  "avg_usd_per_liter": 1.225,
+  "change_pct_week": 0.5,
+  "cheapest_province": "Alberta",
+  "cheapest_regular_cad_liter": 1.469,
+  "provinces": [
+    { "name": "Alberta",                     "regular": 1.469 },
+    { "name": "Saskatchewan",                "regular": 1.549 },
+    { "name": "Manitoba",                    "regular": 1.589 },
+    { "name": "Ontario",                     "regular": 1.629 },
+    { "name": "New Brunswick",               "regular": 1.649 },
+    { "name": "Nova Scotia",                 "regular": 1.669 },
+    { "name": "Prince Edward Island",        "regular": 1.679 },
+    { "name": "Quebec",                      "regular": 1.719 },
+    { "name": "Newfoundland and Labrador",   "regular": 1.739 },
+    { "name": "British Columbia",            "regular": 1.829 },
+    { "name": "Yukon",                       "regular": 1.759 },
+    { "name": "Northwest Territories",       "regular": 1.899 },
+    { "name": "Nunavut",                     "regular": 2.199 }
+  ]
+}

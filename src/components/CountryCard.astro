@@ -1,0 +1,97 @@
+---
+interface Props {
+  flag: string;
+  countryName: string;
+  comparePrice: number;
+  compareUnit: string;
+  localPriceLabel: string;
+  source: string;
+  changePct: number;
+  badge?: 'cheapest' | 'most_expensive';
+  badgeLabel?: string;
+  vsLabel: string;
+  href: string;
+}
+
+const { flag, countryName, comparePrice, compareUnit, localPriceLabel, source, changePct, badge, badgeLabel, vsLabel, href } = Astro.props;
+const changeSign = changePct > 0 ? '+' : '';
+const changeColor = changePct > 0 ? '#b91c1c' : changePct < 0 ? '#15803d' : '#888';
+---
+
+<a href={href} class="card">
+  <div class="card-top">
+    <div class="flag-name">
+      <span class="flag">{flag}</span>
+      <span class="country">{countryName}</span>
+    </div>
+    {badge && (
+      <span class:list={['badge', badge]}>{badgeLabel}</span>
+    )}
+  </div>
+
+  <div class="price-row">
+    <span class="price-main">{comparePrice.toFixed(2)}</span>
+    <span class="price-unit">{compareUnit}</span>
+  </div>
+
+  <div class="card-bottom">
+    <span class="local">{localPriceLabel}</span>
+    <span class="change" style={`color:${changeColor}`}>
+      {changeSign}{changePct.toFixed(1)}% {vsLabel}
+    </span>
+  </div>
+
+  <p class="source">{source}</p>
+</a>
+
+<style>
+  .card {
+    display: block;
+    background: white;
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .card:hover {
+    border-color: #bbb;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .flag-name { display: flex; align-items: center; gap: 8px; }
+  .flag { font-size: 26px; line-height: 1; }
+  .country { font-size: 14px; color: #555; }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 9px;
+    border-radius: 20px;
+  }
+  .badge.cheapest { background: #dcfce7; color: #15803d; }
+  .badge.most_expensive { background: #fee2e2; color: #b91c1c; }
+
+  .price-row { margin-bottom: 8px; display: flex; align-items: baseline; gap: 4px; }
+  .price-main { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
+  .price-unit { font-size: 14px; color: #888; }
+
+  .card-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .local { font-size: 12px; color: #888; }
+  .change { font-size: 12px; font-weight: 500; }
+
+  .source { margin: 0; font-size: 11px; color: #bbb; }
+</style>

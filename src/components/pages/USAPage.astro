@@ -1,0 +1,83 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PriceTable from '../PriceTable.astro';
+import { t, type Locale } from '../../i18n/index';
+import usaData from '../../../data/usa.json';
+import mexicoData from '../../../data/mexico.json';
+import canadaData from '../../../data/canada.json';
+
+interface Props { lang: Locale; }
+const { lang } = Astro.props;
+
+const GAL_TO_LITER = 0.26417;
+
+type PriceCfg = { unit: string; convert: (usdGal: number) => number; avgNational: number };
+
+const cfg: Record<Locale, PriceCfg> = {
+  en: {
+    unit: 'USD/gal',
+    convert: (g) => g,
+    avgNational: usaData.avg_regular_usd_gal,
+  },
+  es: {
+    unit: 'MXN/L',
+    convert: (g) => g * GAL_TO_LITER / mexicoData.usd_per_mxn,
+    avgNational: usaData.avg_regular_usd_gal * GAL_TO_LITER / mexicoData.usd_per_mxn,
+  },
+  fr: {
+    unit: 'CAD/L',
+    convert: (g) => g * GAL_TO_LITER / canadaData.usd_per_cad,
+    avgNational: usaData.avg_regular_usd_gal * GAL_TO_LITER / canadaData.usd_per_cad,
+  },
+};
+
+const { unit, convert, avgNational } = cfg[lang];
+
+const seen = new Set<string>();
+const rows = usaData.states
+  .filter(s => { const dup = seen.has(s.name); seen.add(s.name); return !dup; })
+  .map(s => ({
+    name: s.name,
+    price: parseFloat(convert(s.regular).toFixed(3)),
+    usd_equiv: parseFloat((s.regular * GAL_TO_LITER).toFixed(4)),
+  }));
+---
+
+<Layout
+  lang={lang}
+  title={`${t(lang, 'usa_title')} — ${t(lang, 'site_name')}`}
+  description={t(lang, 'usa_desc')}
+  activePage="usa"
+>
+  <div class="page-hero">
+    <h1>🇺🇸 {t(lang, 'usa_title')}</h1>
+    <p class="desc">{t(lang, 'usa_desc')}</p>
+    <p class="grade-note">{t(lang, 'usa_grade')}</p>
+    <a
+      href="https://www.eia.gov/petroleum/gasprices/"
+      class="source-link"
+      target="_blank"
+      rel="noopener noreferrer"
+    >{t(lang, 'usa_source')}</a>
+  </div>
+
+  <PriceTable
+    rows={rows}
+    nameLabel={t(lang, 'th_region')}
+    priceLabel={t(lang, 'th_price')}
+    priceUnit={unit}
+    usdLabel={t(lang, 'th_usd_equiv')}
+    nationalAvgLabel={t(lang, 'th_national_avg')}
+    nationalAvg={parseFloat(avgNational.toFixed(3))}
+    nationalAvgUsd={usaData.avg_usd_per_liter}
+  />
+</Layout>
+
+<style>
+  .page-hero { margin-bottom: 1.25rem; }
+  h1 { font-size: 20px; font-weight: 700; margin: 0 0 0.5rem; }
+  .desc { font-size: 14px; color: #555; margin: 0 0 0.25rem; line-height: 1.6; }
+  .grade-note { font-size: 12px; color: #aaa; margin: 0 0 0.5rem; }
+  .source-link { font-size: 12px; color: #aaa; text-decoration: underline; }
+  .source-link:hover { color: #555; }
+</style>

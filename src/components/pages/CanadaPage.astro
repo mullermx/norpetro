@@ -1,0 +1,54 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PriceTable from '../PriceTable.astro';
+import { t, type Locale } from '../../i18n/index';
+import canadaData from '../../../data/canada.json';
+
+interface Props { lang: Locale; }
+const { lang } = Astro.props;
+
+const rows = canadaData.provinces.map(p => ({
+  name: p.name,
+  price: p.regular,
+  usd_equiv: parseFloat((p.regular * canadaData.usd_per_cad).toFixed(4)),
+}));
+---
+
+<Layout
+  lang={lang}
+  title={`${t(lang, 'canada_title')} — ${t(lang, 'site_name')}`}
+  description={t(lang, 'canada_desc')}
+  activePage="canada"
+>
+  <div class="page-hero">
+    <h1>🇨🇦 {t(lang, 'canada_title')}</h1>
+    <p class="desc">{t(lang, 'canada_desc')}</p>
+    <p class="grade-note">{t(lang, 'canada_grade')}</p>
+    <a
+      href="https://www.nrcan.gc.ca/energy/fuel-prices/4G"
+      class="source-link"
+      target="_blank"
+      rel="noopener noreferrer"
+    >{t(lang, 'canada_source')}</a>
+  </div>
+
+  <PriceTable
+    rows={rows}
+    nameLabel={t(lang, 'th_region')}
+    priceLabel={t(lang, 'th_price')}
+    priceUnit="CAD/L"
+    usdLabel={t(lang, 'th_usd_equiv')}
+    nationalAvgLabel={t(lang, 'th_national_avg')}
+    nationalAvg={canadaData.avg_regular_cad_liter}
+    nationalAvgUsd={canadaData.avg_usd_per_liter}
+  />
+</Layout>
+
+<style>
+  .page-hero { margin-bottom: 1.25rem; }
+  h1 { font-size: 20px; font-weight: 700; margin: 0 0 0.5rem; }
+  .desc { font-size: 14px; color: #555; margin: 0 0 0.25rem; line-height: 1.6; }
+  .grade-note { font-size: 12px; color: #aaa; margin: 0 0 0.5rem; }
+  .source-link { font-size: 12px; color: #aaa; text-decoration: underline; }
+  .source-link:hover { color: #555; }
+</style>
